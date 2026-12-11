@@ -1,5 +1,5 @@
 # main.py - v1.0.8 命令行入口（GUI 仍是主入口：start.bat → gui.py）
-# 流程：扫码登录（已登录则静默续期）→ 匿名遍历分享库 → 原件直下 + 字节级校验
+# 流程：扫码登录（已登录则静默续期）→ 读取分享目录 → 原件直下 + 字节级校验
 # 旧版 v1.0.7 的 OpenAPI/收割链路已退役（gui.py 不再引用）。
 
 import os
@@ -54,10 +54,10 @@ def main():
             print("❌ 登录未完成，退出")
             return
 
-    # 2) 匿名遍历分享库清单
+    # 2) 用已登录的账号读取分享目录
     print("📊 遍历分享库清单……")
     root_name, all_files = collect_all_files(
-        ImaApiService(), SHARE_ID,
+        ImaApiService(auth=sess), SHARE_ID,
         on_folder=lambda rel, name: print(f"📁 {rel}"))
     if not root_name:
         print("❌ 获取知识库目录失败")

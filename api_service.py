@@ -3,10 +3,15 @@
 
 import threading
 import time
+from typing import TYPE_CHECKING, Optional
+
 import requests
 from models import ShareInfoRequest, ShareInfoResponse, KnowledgeItem, CurrentPath, FolderInfo, MediaTypeInfo
 from models import VersionMessage, Creator, CertificationInfo, CommentInfo, MemberInfo
 from models import PermissionInfo, UserPermissionInfo, BasicInfo, KnowledgeBaseInfo
+
+if TYPE_CHECKING:
+    from ima_auth import ImaSession
 
 
 API_URL = "https://ima.qq.com/cgi-bin/knowledge_share_get/get_share_info"
@@ -412,7 +417,9 @@ class ImaOpenApiService:
 class ImaApiService:
     """调用 IMA 知识库分享 API"""
 
-    def __init__(self, timeout_connect: int = 15, timeout_read: int = 180):
+    def __init__(self, timeout_connect: int = 15, timeout_read: int = 180,
+                 *, auth: Optional["ImaSession"] = None):
+        self._auth = auth
         self.session = requests.Session()
         self.session.headers.update({
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
@@ -443,11 +450,21 @@ class ImaApiService:
             folder_id=folder_id,
         )
 
+        headers = None
+        if self._auth is not None:
+            if not self._auth.ensure_fresh():
+                raise RuntimeError("登录态已失效，请重新扫码登录")
+            headers = self._auth.auth_headers()
+
         response = self.session.post(
             API_URL,
             json=payload.to_dict(),
+            headers=headers,
             timeout=(self.timeout_connect, self.timeout_read),
+            allow_redirects=headers is None,
         )
+        if response.is_redirect:
+            raise RuntimeError("IMA 目录接口返回了意外的重定向")
         response.raise_for_status()
 
         raw = response.json()

@@ -295,7 +295,7 @@ def extract_share_id(text):
 class DownloadTask:
     """v1.0.8: 扫码登录 + 加密信封原件直下（零客户端依赖）。
 
-    流程：匿名遍历分享库拿清单 → 登录态逐个签发原件地址 → 下载 → 字节级校验。
+    流程：登录态遍历分享库拿清单 → 逐个签发原件地址 → 下载 → 字节级校验。
     """
 
     def __init__(self, share_id, root_dir, on_log, on_progress, on_done,
@@ -339,8 +339,8 @@ class DownloadTask:
             self.on_done(False)
 
     def _scan_and_download(self, sess) -> OriginalsReport:
-        # 1) 匿名遍历分享库（列表本身无需登录）
-        api = ImaApiService()
+        # 1) 用已登录的账号读取分享目录
+        api = ImaApiService(auth=sess)
 
         def on_folder(rel, name):
             self.on_log(f"📁 {rel}")
@@ -1189,7 +1189,7 @@ class ImaDownloaderGUI:
         """v1.0.9: 后台拉取第一层清单 → 主线程弹勾选窗。"""
         def worker():
             try:
-                root_name, entries = list_root_entries(ImaApiService(), sid)
+                root_name, entries = list_root_entries(ImaApiService(auth=get_session()), sid)
             except Exception as e:
                 ImaDownloaderGUI._root_after(
                     0, lambda err=str(e): self._parse_fail(err))
@@ -1379,7 +1379,7 @@ class ImaDownloaderGUI:
         def _lazy_load(node):
             def worker():
                 try:
-                    sub = list_folder_entries(ImaApiService(), sid, node.key)
+                    sub = list_folder_entries(ImaApiService(auth=get_session()), sid, node.key)
                     err = None
                 except Exception as e:
                     sub, err = None, str(e)
